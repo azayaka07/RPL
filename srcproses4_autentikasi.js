@@ -63,6 +63,127 @@ function buatAkunPeserta(data) {
   return createAccount();
 }
 
+function ajukanAkunPeran(data) {
+  const username = typeof data.username === 'string' ? data.username.trim() : '';
+  const nama = typeof data.nama === 'string' ? data.nama.trim() : '';
+  const email = typeof data.email === 'string' ? data.email.trim() : '';
+  const kataSandi = typeof data.kata_sandi === 'string' ? data.kata_sandi : '';
+  const peran = typeof data.peran === 'string' ? data.peran : '';
+  const errors = [];
+
+  if (username.length < 3 || username.length > 30) {
+    errors.push('Username harus terdiri dari 3 sampai 30 karakter.');
+  }
+  if (nama.length < 3 || nama.length > 100) {
+    errors.push('Nama harus terdiri dari 3 sampai 100 karakter.');
+  }
+  if (email.length > 100 || !EMAIL_PATTERN.test(email)) {
+    errors.push('Format email tidak valid atau melebihi 100 karakter.');
+  }
+  if (kataSandi.length < 8) {
+    errors.push('Kata sandi harus minimal 8 karakter.');
+  }
+  if (!['Panitia', 'Ketua', 'Pembina'].includes(peran)) {
+    errors.push('Peran yang dipilih tidak valid.');
+  }
+  if (errors.length) {
+    return { success: false, errors };
+  }
+
+  const db = getDatabase();
+  const existingAccount = db.prepare(
+    'SELECT 1 FROM D4 WHERE username = ?'
+  ).get(username);
+  if (existingAccount) {
+    return { success: false, errors: ['Username sudah terdaftar sebagai akun.'] };
+  }
+
+  try {
+    db.prepare(`
+      INSERT INTO D6 (
+        username, nama_pengguna, email, password_hash, peran, tanggal_pengajuan
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+      username,
+      nama,
+      email,
+      bcrypt.hashSync(kataSandi, 10),
+      peran,
+      new Date().toISOString()
+    );
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      return { success: false, errors: ['Username sudah memiliki permohonan.'] };
+    }
+    throw error;
+  }
+
+  return { success: true };
+}
+
+function daftarPermohonanAkun() {
+  return getDatabase().prepare(`
+    SELECT id_permohonan, username, nama_pengguna, email, peran, tanggal_pengajuan
+    FROM D6
+    ORDER BY id_permohonan
+  `).all();
+}
+
+function putuskanPermohonanAkun(idPermohonan, keputusan) {
+  if (!['Setuju', 'Tolak'].includes(keputusan)) {
+    return { success: false, statusCode: 400, message: 'Keputusan tidak valid.' };
+  }
+
+  const db = getDatabase();
+  const decide = db.transaction(() => {
+    const application = db.prepare(`
+      SELECT id_permohonan, username, nama_pengguna, email, password_hash, peran
+      FROM D6
+      WHERE id_permohonan = ?
+    `).get(idPermohonan);
+    if (!application) {
+      return {
+        success: false,
+        statusCode: 404,
+        message: 'Permohonan akun tidak ditemukan.'
+      };
+    }
+
+    if (keputusan === 'Setuju') {
+      const existingAccount = db.prepare(
+        'SELECT 1 FROM D4 WHERE username = ?'
+      ).get(application.username);
+      if (existingAccount) {
+        return {
+          success: false,
+          statusCode: 409,
+          message: 'Username sudah digunakan oleh akun lain.'
+        };
+      }
+
+      db.prepare(`
+        INSERT INTO D4 (
+          id_pengguna, username, nama_pengguna, email, password_hash,
+          peran, status_akun, gagal_login
+        ) VALUES (?, ?, ?, ?, ?, ?, 'Aktif', 0)
+      `).run(
+        getNextId('D4', 'PGN-', 4),
+        application.username,
+        application.nama_pengguna,
+        application.email,
+        application.password_hash,
+        application.peran
+      );
+    }
+
+    db.prepare('DELETE FROM D6 WHERE id_permohonan = ?')
+      .run(application.id_permohonan);
+    return { success: true, peran: application.peran };
+  });
+
+  return decide();
+}
+
 // Proses 4.0: aliran semua entitas -> 4.0 kredensial; 4.0 -> D4 status login.
 function loginPengguna(username, kataSandi) {
   const normalizedUsername = typeof username === 'string' ? username.trim() : '';
@@ -149,9 +270,12 @@ function pathBeranda(peran) {
 }
 
 module.exports = {
+  ajukanAkunPeran,
   buatAkunPeserta,
   cekPeran,
+  daftarPermohonanAkun,
   loginPengguna,
   pathBeranda,
+  putuskanPermohonanAkun,
   setSessionPengguna
 };

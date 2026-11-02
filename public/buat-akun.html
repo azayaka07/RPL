@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Buat Akun Peserta - SPKOM</title>
+  <title>Buat Akun - SPKOM</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="auth-body">
@@ -13,24 +13,31 @@
       <div class="auth-intro-copy">
         <p class="eyebrow">Mulai dari sini</p>
         <h1>Ikut ambil bagian.</h1>
-        <p>Buat akun Peserta untuk menemukan kegiatan dan merayakan kontribusimu di kampus.</p>
+        <p>Buat akun untuk bergabung atau membantu mengelola kegiatan organisasi kampus.</p>
       </div>
       <p class="intro-footer">Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</p>
     </section>
     <section class="auth-card">
-      <p class="eyebrow">Akun Peserta</p>
+      <p class="eyebrow">Pendaftaran akun</p>
       <h2>Buat akun baru</h2>
-      <p class="muted">Isi data dirimu untuk mulai bergabung dengan kegiatan kampus.</p>
+      <p class="muted">Peserta bisa langsung masuk. Akun Panitia, Ketua, dan Pembina menunggu persetujuan Ketua.</p>
       <form id="register-form">
-        <label for="nim">NIM (12 digit)</label>
-        <input id="nim" name="nim" inputmode="numeric" pattern="[0-9]{12}" minlength="12" maxlength="12" placeholder="Contoh: 123456789012" required autocomplete="username">
+        <label for="peran">Daftar sebagai</label>
+        <select id="peran" name="peran" required>
+          <option value="Peserta">Peserta</option>
+          <option value="Panitia">Panitia</option>
+          <option value="Ketua">Ketua</option>
+          <option value="Pembina">Pembina</option>
+        </select>
+        <label id="identifier-label" for="identifier">NIM (12 digit)</label>
+        <input id="identifier" name="nim" inputmode="numeric" pattern="[0-9]{12}" minlength="12" maxlength="12" placeholder="Contoh: 123456789012" required autocomplete="username">
         <label for="nama">Nama lengkap</label>
         <input id="nama" name="nama" minlength="3" maxlength="100" placeholder="Nama sesuai identitas kampus" required autocomplete="name">
         <label for="email">Email</label>
         <input id="email" name="email" type="email" maxlength="100" placeholder="nama@kampus.ac.id" required autocomplete="email">
         <label for="kata_sandi">Kata sandi (minimal 8 karakter)</label>
         <input id="kata_sandi" name="kata_sandi" type="password" minlength="8" placeholder="Buat kata sandi yang kuat" required autocomplete="new-password">
-        <button type="submit">Buat akun <span aria-hidden="true">→</span></button>
+        <button id="register-submit" type="submit">Buat akun <span aria-hidden="true">→</span></button>
         <p id="pesan" class="message" role="status" aria-live="polite"></p>
       </form>
       <p>Sudah memiliki akun? <a href="/login">Masuk</a></p>

@@ -36,11 +36,9 @@ Nilai awal di `.env.example`:
 
 | Peran | Username | Kata sandi awal |
 |---|---|---|
-| Panitia | `panitia` | `PanitiaDemo2026!` |
 | Ketua | `ketua` | `KetuaDemo2026!` |
-| Pembina | `pembina` | `PembinaDemo2026!` |
 
-Ganti kata sandi seed sebelum dipakai di luar demo lokal. Seed menyimpan hash bcrypt, bukan kata sandi. Hanya Peserta yang dapat membuat akun sendiri; username Peserta adalah NIM 12 digit.
+Ganti kata sandi seed sebelum dipakai di luar demo lokal. Seed menyimpan hash bcrypt, bukan kata sandi. Pengunjung dapat mendaftar sebagai Peserta, Panitia, Ketua, atau Pembina. Akun Peserta langsung aktif; permohonan akun Panitia, Ketua, dan Pembina harus disetujui oleh akun Ketua yang sudah aktif. Akun Ketua seed diperlukan untuk persetujuan pertama. Akun Panitia dan Pembina dibuat melalui pendaftaran website setelah permohonan disetujui.
 
 ## Konfigurasi `.env`
 
@@ -51,9 +49,7 @@ Ganti kata sandi seed sebelum dipakai di luar demo lokal. Seed menyimpan hash bc
 | `SESSION_SECURE` | `true` untuk cookie HTTPS; `false` untuk pengembangan lokal |
 | `DB_PATH` | Lokasi file SQLite, bawaan `./data/spkom.sqlite`; gunakan `:memory:` hanya untuk tes |
 | `BACKUP_DIR` | Folder keluaran cadangan, bawaan `./backups` |
-| `SEED_PANITIA_*` | Username, nama, email, dan kata sandi akun seed Panitia |
 | `SEED_KETUA_*` | Username, nama, email, dan kata sandi akun seed Ketua |
-| `SEED_PEMBINA_*` | Username, nama, email, dan kata sandi akun seed Pembina |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Pengaturan server email opsional |
 | `SMTP_USER`, `SMTP_PASSWORD` | Kredensial SMTP opsional |
 | `SMTP_FROM` | Alamat pengirim; bersama `SMTP_HOST` mengaktifkan pengiriman bukti pendaftaran |
@@ -68,6 +64,7 @@ Tanpa konfigurasi SMTP, aplikasi mencatat bahwa email tidak dikirim dan tetap me
 - `srcproses4_autentikasi.js`: akun, login, session, dan pengecekan peran.
 - `srcdb.js`: skema serta akses SQLite. D1–D4 menggunakan nama tabel dan kolom sesuai kamus data.
 - `D5`: tabel tambahan minimal untuk menyimpan keputusan Pembina secara persisten; diperlukan karena keputusan itu tidak memiliki kolom di D1–D4 dan D3 tetap hanya dibaca oleh Proses 3.0.
+- `D6`: antrean permohonan akun dengan peran pengelola; akun baru dibuat di D4 setelah disetujui Ketua.
 - `srcroutes.js`, `server.js`: route, middleware session/peran, dan konfigurasi Express.
 - `public/`: halaman serta aset frontend.
 
@@ -78,7 +75,10 @@ Semua query menggunakan prepared statement. Proses 1.0–3.0 tidak membaca D4; P
 | Endpoint | Peran | Fungsi |
 |---|---|---|
 | `POST /api/auth/register` | Publik | Buat akun Peserta |
+| `POST /api/auth/request-role` | Publik | Ajukan akun Panitia, Ketua, atau Pembina untuk persetujuan |
 | `POST /api/auth/login` | Publik | Login semua peran |
+| `GET /api/akun/permohonan` | Ketua | Lihat permohonan akun |
+| `PATCH /api/akun/permohonan/:id/keputusan` | Ketua | Setujui atau tolak permohonan akun |
 | `POST /api/auth/logout` | Session | Logout |
 | `GET /api/kegiatan` | Peserta | Lihat kegiatan yang dibuka |
 | `POST /api/kegiatan` | Panitia | Ajukan kegiatan |
@@ -106,7 +106,7 @@ npm test
 
 Skenario uji manual:
 
-1. **Buat akun dan login:** buka `/buat-akun`, buat akun dengan NIM 12 digit, email valid maksimal 100 karakter, dan kata sandi minimal 8 karakter. Masuk dengan NIM dan kata sandi tersebut.
+1. **Buat akun dan login:** buka `/buat-akun`. Peserta dapat langsung membuat akun dengan NIM 12 digit; akun Panitia, Ketua, dan Pembina harus menunggu persetujuan Ketua. Masuk setelah akun aktif.
 2. **Login salah dan akun terkunci:** masukkan kata sandi yang salah lima kali. Respons harus selalu generik tanpa informasi sisa percobaan; akun lalu terkunci. Buka kembali hanya melalui `npm run unlock -- <nim>`.
 3. **Perlindungan halaman:** logout, lalu buka `/peserta` atau `/panitia`; browser harus diarahkan ke `/login`. Login sebagai Peserta lalu buka `/panitia`; server harus menolak dengan HTTP 403.
 4. **Alur kegiatan sampai sertifikat:**

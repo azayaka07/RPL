@@ -1,10 +1,13 @@
 const path = require('node:path');
 const express = require('express');
 const {
+  ajukanAkunPeran,
   buatAkunPeserta,
   cekPeran,
+  daftarPermohonanAkun,
   loginPengguna,
   pathBeranda,
+  putuskanPermohonanAkun,
   setSessionPengguna
 } = require('./srcproses4_autentikasi');
 const {
@@ -71,6 +74,16 @@ function createRouter() {
     return res.status(201).json({
       pesan: 'Akun Peserta berhasil dibuat. Silakan masuk.',
       redirect: '/login'
+    });
+  });
+
+  router.post('/api/auth/request-role', (req, res) => {
+    const result = ajukanAkunPeran(req.body || {});
+    if (!result.success) {
+      return res.status(400).json({ pesan: result.errors.join(' ') });
+    }
+    return res.status(202).json({
+      pesan: 'Permohonan akun berhasil dikirim dan menunggu persetujuan Ketua.'
     });
   });
 
@@ -149,6 +162,26 @@ function createRouter() {
 
   router.get('/api/pengajuan', cekPeran(['Ketua']), (req, res) => {
     res.json(daftarPengajuanKetua());
+  });
+
+  router.get('/api/akun/permohonan', cekPeran(['Ketua']), (req, res) => {
+    res.json(daftarPermohonanAkun());
+  });
+
+  router.patch('/api/akun/permohonan/:id/keputusan', cekPeran(['Ketua']), (req, res) => {
+    const result = putuskanPermohonanAkun(
+      req.params.id,
+      req.body && req.body.keputusan
+    );
+    if (!result.success) {
+      return kirimHasilGagal(res, result);
+    }
+    return res.json({
+      pesan: req.body.keputusan === 'Setuju'
+        ? `Akun ${result.peran} berhasil disetujui.`
+        : 'Permohonan akun berhasil ditolak.',
+      peran: result.peran
+    });
   });
 
   router.patch('/api/pengajuan/:id/keputusan', cekPeran(['Ketua']), (req, res) => {

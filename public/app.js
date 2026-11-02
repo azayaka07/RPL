@@ -289,7 +289,31 @@ async function renderPanitia() {
 
 async function renderKetua() {
   dashboard.replaceChildren();
-  addPageHeading('Ruang Ketua', 'Tinjau dan tentukan keputusan untuk pengajuan kegiatan.');
+  addPageHeading('Ruang Ketua', 'Tinjau permohonan akun dan pengajuan kegiatan.');
+  const accountSection = addSection(
+    'Permohonan akun',
+    'Setujui akun Panitia, Ketua, atau Pembina hanya jika identitas pemohon sudah dipastikan.'
+  );
+  const accountList = element('div', undefined, 'card-list');
+  accountSection.append(accountList);
+  const applications = await api('/api/akun/permohonan');
+
+  if (applications.length === 0) {
+    accountList.append(element('p', 'Tidak ada permohonan akun yang menunggu keputusan.'));
+  }
+  for (const application of applications) {
+    const card = element('article', undefined, 'item-card');
+    card.append(
+      element('h3', `${application.nama_pengguna} · ${application.peran}`),
+      element('p', `Username: ${application.username}`),
+      element('p', application.email),
+      element('p', `Diajukan ${displayDate(application.tanggal_pengajuan)}`)
+    );
+    addButton(card, 'Setujui akun', () => decideAccount(application.id_permohonan, 'Setuju'));
+    addButton(card, 'Tolak', () => decideAccount(application.id_permohonan, 'Tolak'), true);
+    accountList.append(card);
+  }
+
   const section = addSection('Pengajuan kegiatan', 'Setujui kegiatan untuk membuka pendaftaran atau tolak pengajuan.');
   const list = element('div', undefined, 'card-list');
   section.append(list);
@@ -313,6 +337,20 @@ async function renderKetua() {
   async function decide(id, keputusan) {
     try {
       const result = await api(`/api/pengajuan/${encodeURIComponent(id)}/keputusan`, 'PATCH', { keputusan });
+      showNotice(result.pesan, true);
+      await renderKetua();
+    } catch (error) {
+      showNotice(error.message);
+    }
+  }
+
+  async function decideAccount(id, keputusan) {
+    try {
+      const result = await api(
+        `/api/akun/permohonan/${encodeURIComponent(id)}/keputusan`,
+        'PATCH',
+        { keputusan }
+      );
       showNotice(result.pesan, true);
       await renderKetua();
     } catch (error) {

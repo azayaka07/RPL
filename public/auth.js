@@ -20,7 +20,9 @@ async function kirimForm(form, endpoint) {
       return;
     }
     tampilkanPesan(result.pesan, true);
-    window.location.assign(result.redirect);
+    if (result.redirect) {
+      window.location.assign(result.redirect);
+    }
   } catch {
     tampilkanPesan('Tidak dapat terhubung ke server. Coba lagi.', false);
   }
@@ -36,8 +38,34 @@ if (loginForm) {
 
 const registerForm = document.getElementById('register-form');
 if (registerForm) {
+  const roleSelect = document.getElementById('peran');
+  const identifier = document.getElementById('identifier');
+  const identifierLabel = document.getElementById('identifier-label');
+  const submitButton = document.getElementById('register-submit');
+
+  function updateRegistrationFields() {
+    const isParticipant = roleSelect.value === 'Peserta';
+    identifier.name = isParticipant ? 'nim' : 'username';
+    identifierLabel.textContent = isParticipant ? 'NIM (12 digit)' : 'Username';
+    identifier.placeholder = isParticipant ? 'Contoh: 123456789012' : 'Buat username untuk login';
+    identifier.inputMode = isParticipant ? 'numeric' : 'text';
+    identifier.pattern = isParticipant ? '[0-9]{12}' : '';
+    identifier.minLength = isParticipant ? 12 : 3;
+    identifier.maxLength = isParticipant ? 12 : 30;
+    submitButton.firstChild.textContent = isParticipant
+      ? 'Buat akun '
+      : 'Ajukan akun ';
+  }
+
+  roleSelect.addEventListener('change', updateRegistrationFields);
+  updateRegistrationFields();
+
   registerForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    kirimForm(registerForm, '/api/auth/register');
+    const isParticipant = roleSelect.value === 'Peserta';
+    kirimForm(
+      registerForm,
+      isParticipant ? '/api/auth/register' : '/api/auth/request-role'
+    );
   });
 }

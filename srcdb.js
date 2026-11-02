@@ -82,6 +82,16 @@ const schema = `
     id_pengesah TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS D6 (
+    id_permohonan INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE CHECK (length(username) BETWEEN 3 AND 30),
+    nama_pengguna TEXT NOT NULL CHECK (length(nama_pengguna) BETWEEN 3 AND 100),
+    email TEXT NOT NULL CHECK (instr(email, '@') > 1),
+    password_hash TEXT NOT NULL CHECK (length(password_hash) BETWEEN 60 AND 128),
+    peran TEXT NOT NULL CHECK (peran IN ('Panitia', 'Ketua', 'Pembina')),
+    tanggal_pengajuan TEXT NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_d1_status_tanggal
     ON D1(status_kegiatan, tanggal_buka_daftar);
   CREATE INDEX IF NOT EXISTS idx_d2_kegiatan
@@ -150,11 +160,7 @@ function makeSeedUser(prefix, role) {
 }
 
 function seedDefaultUsers() {
-  const seeds = [
-    makeSeedUser('SEED_PANITIA', 'Panitia'),
-    makeSeedUser('SEED_KETUA', 'Ketua'),
-    makeSeedUser('SEED_PEMBINA', 'Pembina')
-  ];
+  const seeds = [makeSeedUser('SEED_KETUA', 'Ketua')];
   const db = getDatabase();
 
   const seed = db.transaction(() => {

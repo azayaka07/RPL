@@ -3,25 +3,20 @@ const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 
 process.env.DB_PATH = ':memory:';
-process.env.SEED_PANITIA_USERNAME = 'panitia';
-process.env.SEED_PANITIA_NAME = 'Panitia Demo';
-process.env.SEED_PANITIA_EMAIL = 'panitia@example.test';
-process.env.SEED_PANITIA_PASSWORD = 'PanitiaDemo2026!';
 process.env.SEED_KETUA_USERNAME = 'ketua';
 process.env.SEED_KETUA_NAME = 'Ketua Demo';
 process.env.SEED_KETUA_EMAIL = 'ketua@example.test';
 process.env.SEED_KETUA_PASSWORD = 'KetuaDemo2026!';
-process.env.SEED_PEMBINA_USERNAME = 'pembina';
-process.env.SEED_PEMBINA_NAME = 'Pembina Demo';
-process.env.SEED_PEMBINA_EMAIL = 'pembina@example.test';
-process.env.SEED_PEMBINA_PASSWORD = 'PembinaDemo2026!';
 
 const database = require('../srcdb');
 const {
+  ajukanAkunPeran,
   buatAkunPeserta,
   cekPeran,
+  daftarPermohonanAkun,
   loginPengguna,
   pathBeranda,
+  putuskanPermohonanAkun,
   setSessionPengguna
 } = require('../srcproses4_autentikasi');
 
@@ -33,7 +28,7 @@ test('Proses 4.0: buat akun, login generik, penguncian, dan hak akses', async (t
   const seeds = database.getDatabase()
     .prepare('SELECT peran, password_hash FROM D4 ORDER BY peran')
     .all();
-  assert.equal(seeds.length, 3);
+  assert.equal(seeds.length, 1);
   assert.ok(seeds.every((user) => bcrypt.getRounds(user.password_hash) === 10));
 
   assert.deepEqual(buatAkunPeserta({
@@ -72,6 +67,40 @@ test('Proses 4.0: buat akun, login generik, penguncian, dan hak akses', async (t
     email: 'peserta@example.test',
     kata_sandi: 'KataSandi123'
   }).success, false);
+
+  assert.deepEqual(ajukanAkunPeran({
+    username: 'petugas-baru',
+    nama: 'Petugas Baru',
+    email: 'petugas@example.test',
+    kata_sandi: 'KataSandi123',
+    peran: 'Panitia'
+  }), { success: true });
+  assert.equal(loginPengguna('petugas-baru', 'KataSandi123').success, false);
+  assert.equal(daftarPermohonanAkun().length, 1);
+  assert.equal(daftarPermohonanAkun()[0].password_hash, undefined);
+  assert.equal(ajukanAkunPeran({
+    username: 'petugas-baru',
+    nama: 'Petugas Baru',
+    email: 'petugas@example.test',
+    kata_sandi: 'KataSandi123',
+    peran: 'Ketua'
+  }).success, false);
+  assert.deepEqual(putuskanPermohonanAkun(1, 'Setuju'), {
+    success: true,
+    peran: 'Panitia'
+  });
+  assert.equal(loginPengguna('petugas-baru', 'KataSandi123').user.peran, 'Panitia');
+
+  assert.equal(ajukanAkunPeran({
+    username: 'pembina-baru',
+    nama: 'Pembina Baru',
+    email: 'pembina-baru@example.test',
+    kata_sandi: 'KataSandi123',
+    peran: 'Pembina'
+  }).success, true);
+  assert.equal(putuskanPermohonanAkun(2, 'Tolak').success, true);
+  assert.equal(loginPengguna('pembina-baru', 'KataSandi123').success, false);
+  assert.equal(putuskanPermohonanAkun(2, 'Setuju').statusCode, 404);
 
   const unknownAccount = loginPengguna('tidak-ada', 'SandiSalah');
   const firstFailure = loginPengguna('123456789012', 'SandiSalah');

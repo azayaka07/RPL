@@ -4,18 +4,10 @@ const assert = require('node:assert/strict');
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'workflow-test-secret-with-more-than-thirty-two-characters';
 process.env.SESSION_SECURE = 'false';
-process.env.SEED_PANITIA_USERNAME = 'panitia';
-process.env.SEED_PANITIA_NAME = 'Panitia Demo';
-process.env.SEED_PANITIA_EMAIL = 'panitia@example.test';
-process.env.SEED_PANITIA_PASSWORD = 'PanitiaDemo2026!';
 process.env.SEED_KETUA_USERNAME = 'ketua';
 process.env.SEED_KETUA_NAME = 'Ketua Demo';
 process.env.SEED_KETUA_EMAIL = 'ketua@example.test';
 process.env.SEED_KETUA_PASSWORD = 'KetuaDemo2026!';
-process.env.SEED_PEMBINA_USERNAME = 'pembina';
-process.env.SEED_PEMBINA_NAME = 'Pembina Demo';
-process.env.SEED_PEMBINA_EMAIL = 'pembina@example.test';
-process.env.SEED_PEMBINA_PASSWORD = 'PembinaDemo2026!';
 
 const { closeDatabase } = require('../srcdb');
 const { createApp } = require('../server');
@@ -62,6 +54,31 @@ async function login(baseUrl, username, kataSandi) {
   return response.headers.get('set-cookie').split(';')[0];
 }
 
+async function requestRoleAccount(baseUrl, ketuaCookie, username, role) {
+  const request = await postJson(`${baseUrl}/api/auth/request-role`, {
+    username,
+    nama: `${role} Uji`,
+    email: `${username}@example.test`,
+    kata_sandi: 'KataSandi123',
+    peran: role
+  });
+  assert.equal(request.status, 202);
+
+  const applications = await fetch(`${baseUrl}/api/akun/permohonan`, {
+    headers: { Cookie: ketuaCookie }
+  });
+  const pending = await applications.json();
+  const application = pending.find((item) => item.username === username);
+  assert.ok(application);
+
+  const approval = await patchJson(
+    `${baseUrl}/api/akun/permohonan/${application.id_permohonan}/keputusan`,
+    { keputusan: 'Setuju' },
+    ketuaCookie
+  );
+  assert.equal(approval.status, 200);
+}
+
 test('Alur HTTP kegiatan sampai sertifikat dengan pembatasan pemilik', async (t) => {
   const server = createApp().listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -73,7 +90,9 @@ test('Alur HTTP kegiatan sampai sertifikat dengan pembatasan pemilik', async (t)
     closeDatabase();
   });
 
-  const panitiaCookie = await login(baseUrl, 'panitia', 'PanitiaDemo2026!');
+  const ketuaCookie = await login(baseUrl, 'ketua', 'KetuaDemo2026!');
+  await requestRoleAccount(baseUrl, ketuaCookie, 'panitia-uji', 'Panitia');
+  const panitiaCookie = await login(baseUrl, 'panitia-uji', 'KataSandi123');
   const now = new Date(Date.now() - 2 * 60 * 1000);
   const eventTime = localDateTime(now);
   const proposalResponse = await postJson(`${baseUrl}/api/kegiatan`, {
@@ -89,7 +108,6 @@ test('Alur HTTP kegiatan sampai sertifikat dengan pembatasan pemilik', async (t)
   const proposal = await proposalResponse.json();
   const eventId = proposal.kegiatan.id_kegiatan;
 
-  const ketuaCookie = await login(baseUrl, 'ketua', 'KetuaDemo2026!');
   const proposals = await fetch(`${baseUrl}/api/pengajuan`, {
     headers: { Cookie: ketuaCookie }
   });
@@ -140,7 +158,8 @@ test('Alur HTTP kegiatan sampai sertifikat dengan pembatasan pemilik', async (t)
   });
   assert.equal((await recapResponse.json()).persentase_kehadiran, 100);
 
-  const pembinaCookie = await login(baseUrl, 'pembina', 'PembinaDemo2026!');
+  await requestRoleAccount(baseUrl, ketuaCookie, 'pembina-uji', 'Pembina');
+  const pembinaCookie = await login(baseUrl, 'pembina-uji', 'KataSandi123');
   const reportsResponse = await fetch(`${baseUrl}/api/laporan`, {
     headers: { Cookie: pembinaCookie }
   });
