@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono';
-import { cookie } from 'hono/cookie';
+import { getCookie } from 'hono/cookie';
 
 type Env = {
   DB: D1Database;
@@ -675,11 +675,9 @@ function requireRole(...roles: string[]) {
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.use('*', cookie());
-
 // Middleware: isi c.set('token') dan c.set('session') dari cookie spkom_sesi
 app.use('*', async (c, next) => {
-  const token = c.req.cookie('spkom_sesi');
+  const token = getCookie(c, 'spkom_sesi');
   c.set('token', token ?? null);
   if (token) {
     const session = await new SessionDao(c.env.DB).findByToken(token);
@@ -710,7 +708,7 @@ app.post('/api/auth/login', async (c) => {
 });
 
 app.post('/api/auth/logout', async (c) => {
-  const token = c.req.cookie('spkom_sesi');
+  const token = getCookie(c, 'spkom_sesi');
   if (token) {
     new SessionDao(c.env.DB).deleteByToken(token);
   }
@@ -719,7 +717,7 @@ app.post('/api/auth/logout', async (c) => {
 });
 
 app.get('/api/auth/me', async (c) => {
-  const token = c.req.cookie('spkom_sesi');
+  const token = getCookie(c, 'spkom_sesi');
   if (!token) return c.json({ ok: false, error: 'Tidak terautentikasi' }, 401);
   const svc = new AuthService(new UserDao(c.env.DB), new SessionDao(c.env.DB), c.env.DB);
   const session = await svc.me(token);
