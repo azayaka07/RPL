@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendaftaran - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+    <nav id="navMenu"></nav>
+    <span id="userBadge" class="user-badge"></span>
+    <a href="logout.html" class="btn btn-red btn-sm" style="margin-left:0.5rem">Keluar</a>
+  </div>
+</header>
+<main class="container">
+  <div id="authAlert" class="alert alert-error hidden"></div>
+  <h1 style="color:var(--navy);margin-bottom:1rem">Pendaftaran Peserta</h1>
+  <div class="grid-2">
+    <div class="card">
+      <h2>Daftar Kegiatan</h2>
+      <div id="daftarAlert" class="alert alert-error hidden"></div>
+      <form id="formDaftar">
+        <label>Pilih kegiatan</label>
+        <select id="pilihKegiatan" required></select>
+        <label>Nama lengkap</label>
+        <input id="nama_peserta" type="text" required>
+        <label>Email</label>
+        <input id="email" type="email" required>
+        <button type="submit" class="btn btn-primary" style="width:100%">Daftar Sekarang</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Pendaftaran Saya</h2>
+      <table id="tabelPendaftaran">
+        <thead><tr><th>Kegiatan</th><th>Kode registrasi</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<footer class="footer">SPKOM &mdash; Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</footer>
+<script src="app.js"></script>
+<script>
+const API = '/api';
+let myRole = '', myNim = '';
+
+async function loadMe() {
+  const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+  if (!res.ok) { window.location.href = 'login.html'; return; }
+  const d = await res.json();
+  myRole = d.data.peran; myNim = d.data.username;
+  document.getElementById('userBadge').textContent = `${d.data.username} (${myRole})`;
+  buildNav(myRole);
+  loadKegiatanList();
+  loadMyPendaftaran();
+}
+
+function buildNav(role) {
+  const nav = document.getElementById('navMenu');
+  const links = [];
+  if (role === 'Peserta') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Pendaftaran Saya</a>', '<a href="presensi.html">Presensi</a>', '<a href="laporan.html">Sertifikat Saya</a>');
+  if (role === 'Panitia') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>', '<a href="presensi.html">Verifikasi Kehadiran</a>');
+  if (role === 'Ketua Organisasi') links.push('<a href="kegiatan.html">Persetujuan Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>');
+  if (role === 'Pembina') links.push('<a href="laporan.html">Laporan &amp; Sertifikat</a>');
+  if (role === 'Admin') links.push('<a href="admin.html">Kelola Akun Staf</a>');
+  links.push('<a href="logout.html">Keluar</a>');
+  nav.innerHTML = links.join('');
+}
+
+async function loadKegiatanList() {
+  const res = await fetch(`${API}/kegiatan?status=Dibuka`, { credentials:'include' });
+  const data = await res.json();
+  const sel = document.getElementById('pilihKegiatan');
+  sel.innerHTML = '<option value="">-- Pilih --</option>';
+  if (data.ok) data.data.forEach(k => sel.innerHTML += `<option value="${k.id_kegiatan}">${k.nama_kegiatan} (sisa ${k.sisa_kuota}/${k.kuota})</option>`);
+}
+
+async function loadMyPendaftaran() {
+  const res = await fetch(`${API}/pendaftaran`, { credentials:'include' });
+  const data = await res.json();
+  const tbody = document.querySelector('#tabelPendaftaran tbody');
+  tbody.innerHTML = '';
+  if (!data.ok || !data.data.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada pendaftaran.</td></tr>'; return; }
+  const mine = data.data.filter(r => r.nim === myNim);
+  if (!mine.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada pendaftaran.</td></tr>'; return; }
+  for (const r of mine) {
+    const tr = document.createElement('tr');
+    let aksi = '';
+    if (r.status_pendaftaran === 'Aktif') {
+      aksi = `<button class="btn btn-red btn-sm" onclick="batalPendaftaran('${r.kode_registrasi}')">Batalkan</button>`;
+    }
+    tr.innerHTML = `<td>${r.id_kegiatan}</td><td><code>${r.kode_registrasi}</code></td><td>${new Date(r.tanggal_daftar).toLocaleString('id-ID')}</td><td><span class="badge ${r.status_pendaftaran==='Aktif'?'badge-aktif':'badge-dibatalkan'}">${r.status_pendaftaran}</span></td><td>${aksi}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+document.getElementById('formDaftar').onsubmit = async (e) => {
+  e.preventDefault();
+  const alertEl = document.getElementById('daftarAlert');
+  alertEl.classList.add('hidden');
+  const id_kegiatan = document.getElementById('pilihKegiatan').value;
+  const nama_peserta = document.getElementById('nama_peserta').value;
+  const email = document.getElementById('email').value;
+  const res = await fetch(`${API}/pendaftaran`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id_kegiatan, nama_peserta, email}), credentials:'include' });
+  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
+  const d = await res.json();
+  alertEl.className = 'alert alert-success';
+  alertEl.textContent = `Berhasil daftar. Kode registrasi: ${d.data.kode_registrasi}`;
+  alertEl.classList.remove('hidden');
+  document.getElementById('formDaftar').reset();
+  loadKegiatanList();
+  loadMyPendaftaran();
+};
+
+window.batalPendaftaran = async (kode) => {
+  if (!confirm('Yakin ingin membatalkan pendaftaran ini?')) return;
+  const res = await fetch(`${API}/pendaftaran/${kode}/batal`, { method:'POST', credentials:'include' });
+  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  loadMyPendaftaran();
+  loadKegiatanList();
+};
+
+loadMe();
+</script>
+</body>
+</html>

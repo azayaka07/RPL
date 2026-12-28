@@ -1,0 +1,13 @@
+name = "spkom"
+compatibility_date = "2024-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spkom"
+database_id = ""
+
+[[pages]]
+output_dir = "frontend"
+
+# Fungsi backend ada di backend/functions
+# Deploy lewat CLI: wrangler pages deploy frontend --functions backend/functions --project-name spkom

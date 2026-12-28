@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+    <nav>
+      <a href="index.html">Beranda</a>
+    </nav>
+  </div>
+</header>
+<main class="container">
+  <div class="login-wrap">
+    <div class="login-card">
+      <h1>Masuk ke SPKOM</h1>
+      <p>Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</p>
+      <div id="alert" class="alert alert-error hidden"></div>
+      <form id="loginForm">
+        <label for="username">Username / NIM</label>
+        <input id="username" name="username" type="text" placeholder="Contoh: 123456789012 atau admin" required autocomplete="username">
+        <label for="password">Kata sandi</label>
+        <input id="password" name="password" type="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
+        <button type="submit" class="btn btn-primary" style="width:100%">Masuk</button>
+      </form>
+      <div class="register-link">
+        Belum punya akun? <a href="register.html">Daftar sebagai Peserta</a>
+      </div>
+    </div>
+  </div>
+</main>
+<footer class="footer">SPKOM &mdash; Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</footer>
+<script src="app.js"></script>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const alertEl = document.getElementById('alert');
+  alertEl.classList.add('hidden');
+  const username = document.getElementById('username').value;
+  const password = document.getElementById('password').value;
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+      credentials: 'include'
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alertEl.textContent = err.error || 'Login gagal';
+      alertEl.classList.remove('hidden');
+      return;
+    }
+    await res.json();
+    window.location.href = 'dashboard.html';
+  } catch (err) {
+    alertEl.textContent = 'Terjadi kesalahan jaringan';
+    alertEl.classList.remove('hidden');
+  }
+});
+</script>
+</body>
+</html>

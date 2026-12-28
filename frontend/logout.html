@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keluar - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+  </div>
+</header>
+<main class="container" style="max-width:400px;margin:4rem auto">
+  <div class="login-card">
+    <h1>Keluar</h1>
+    <p id="msg">Sedang memproses...</p>
+  </div>
+</main>
+<script src="app.js"></script>
+<script>
+fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).then(() => {
+  document.getElementById('msg').textContent = 'Anda telah keluar.';
+  setTimeout(() => { window.location.href = 'login.html'; }, 800);
+}).catch(() => {
+  document.getElementById('msg').textContent = 'Sesi dihapus.';
+  setTimeout(() => { window.location.href = 'login.html'; }, 800);
+});
+</script>
+</body>
+</html>

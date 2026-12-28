@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presensi - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+    <nav id="navMenu"></nav>
+    <span id="userBadge" class="user-badge"></span>
+    <a href="logout.html" class="btn btn-red btn-sm" style="margin-left:0.5rem">Keluar</a>
+  </div>
+</header>
+<main class="container">
+  <div id="authAlert" class="alert alert-error hidden"></div>
+  <div class="grid-2">
+    <div class="card">
+      <h2>Presensi Saya</h2>
+      <div id="presensiAlert" class="alert alert-error hidden"></div>
+      <form id="formPresensi">
+        <label>Kode registrasi</label>
+        <input id="kode_registrasi" type="text" placeholder="REG-KGT-0001-0001" required>
+        <label>Waktu presensi</label>
+        <input id="waktu" type="datetime-local" required>
+        <button type="submit" class="btn btn-primary" style="width:100%">Presensi</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Riwayat Presensi Saya</h2>
+      <table id="tabelPresensi">
+        <thead><tr><th>Kegiatan</th><th>Waktu</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="verifikasiPanel" class="hidden">
+    <h2>Verifikasi Kehadiran (Panitia)</h2>
+    <div id="verifAlert" class="alert alert-error hidden"></div>
+    <table id="tabelVerifikasi">
+      <thead><tr><th>Peserta</th><th>NIM</th><th>Waktu</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody id="tbodyVerifikasi"></tbody>
+    </table>
+  </div>
+</main>
+<footer class="footer">SPKOM &mdash; Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</footer>
+<script src="app.js"></script>
+<script>
+const API = '/api';
+let myRole = '', myNim = '';
+
+async function loadMe() {
+  const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+  if (!res.ok) { window.location.href = 'login.html'; return; }
+  const d = await res.json();
+  myRole = d.data.peran; myNim = d.data.username;
+  document.getElementById('userBadge').textContent = `${d.data.username} (${myRole})`;
+  buildNav(myRole);
+  document.getElementById('verifikasiPanel').classList.toggle('hidden', myRole !== 'Panitia');
+  if (myRole === 'Peserta') loadRiwayat();
+  if (myRole === 'Panitia') loadVerifikasi();
+}
+
+function buildNav(role) {
+  const nav = document.getElementById('navMenu');
+  const links = [];
+  if (role === 'Peserta') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Pendaftaran Saya</a>', '<a href="presensi.html">Presensi</a>', '<a href="laporan.html">Sertifikat Saya</a>');
+  if (role === 'Panitia') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>', '<a href="presensi.html">Verifikasi Kehadiran</a>');
+  if (role === 'Ketua Organisasi') links.push('<a href="kegiatan.html">Persetujuan Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>');
+  if (role === 'Pembina') links.push('<a href="laporan.html">Laporan &amp; Sertifikat</a>');
+  if (role === 'Admin') links.push('<a href="admin.html">Kelola Akun Staf</a>');
+  links.push('<a href="logout.html">Keluar</a>');
+  nav.innerHTML = links.join('');
+}
+
+document.getElementById('formPresensi').onsubmit = async (e) => {
+  e.preventDefault();
+  const alertEl = document.getElementById('presensiAlert');
+  alertEl.classList.add('hidden');
+  const res = await fetch(`${API}/presensi`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kode_registrasi:document.getElementById('kode_registrasi').value, waktu:document.getElementById('waktu').value}), credentials:'include' });
+  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
+  alertEl.className = 'alert alert-success';
+  alertEl.textContent = 'Presensi berhasil dicatat. Menunggu verifikasi panitia.';
+  alertEl.classList.remove('hidden');
+  document.getElementById('formPresensi').reset();
+  loadRiwayat();
+};
+
+async function loadRiwayat() {
+  const res = await fetch(`${API}/presensi/rekap?id_kegiatan=dummy`, { credentials:'include' });
+  const tbody = document.querySelector('#tabelPresensi tbody');
+  tbody.innerHTML = '<tr><td colspan="3" class="empty-state">Riwayat presensi akan ditampilkan setelah Anda melakukan presensi.</td></tr>';
+}
+
+async function loadVerifikasi() {
+  const tbody = document.getElementById('tbodyVerifikasi');
+  tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Memuat data kehadiran...</td></tr>';
+  const url = new URL(window.location);
+  const idKegiatan = url.searchParams.get('id_kegiatan');
+  if (!idKegiatan) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Pilih kegiatan dari halaman Kegiatan terlebih dahulu.</td></tr>';
+    return;
+  }
+  const res = await fetch(`${API}/kegiatan/${idKegiatan}`, { credentials:'include' });
+  const k = await res.json();
+  document.getElementById('verifikasiPanel').querySelector('h2').textContent = `Verifikasi Kehadiran - ${k.data.nama_kegiatan}`;
+  const res2 = await fetch(`${API}/presensi/rekap?id_kegiatan=${idKegiatan}`, { credentials:'include' });
+  const d = await res2.json();
+  const rows = d.data.records || [];
+  tbody.innerHTML = '';
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const cur = r.status_verifikasi;
+    let aksi = '';
+    if (cur === 'Menunggu') {
+      aksi = `<button class="btn btn-primary btn-sm" onclick="verifikasi('${r.id_kehadiran}','Terverifikasi')">Setujui</button> <button class="btn btn-red btn-sm" onclick="verifikasi('${r.id_kehadiran}','Ditolak')">Tolak</button>`;
+    } else {
+      aksi = `<span class="badge ${cur==='Terverifikasi'?'badge-terverifikasi':'badge-tingkat'}">${cur}</span>`;
+    }
+    tr.innerHTML = `<td>${r.nama_peserta||r.nim}</td><td>${r.nim}</td><td>${new Date(r.waktu_presensi).toLocaleString('id-ID')}</td><td><span class="badge badge-menunggu">${cur}</span></td><td>${aksi}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+window.verifikasi = async (id, status) => {
+  const res = await fetch(`${API}/presensi/${id}/verifikasi`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status_verifikasi:status}), credentials:'include' });
+  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  loadVerifikasi();
+};
+
+loadMe();
+</script>
+</body>
+</html>

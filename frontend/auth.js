@@ -49,7 +49,11 @@ if (registerForm) {
     identifierLabel.textContent = isParticipant ? 'NIM (12 digit)' : 'Username';
     identifier.placeholder = isParticipant ? 'Contoh: 123456789012' : 'Buat username untuk login';
     identifier.inputMode = isParticipant ? 'numeric' : 'text';
-    identifier.pattern = isParticipant ? '[0-9]{12}' : '';
+    if (isParticipant) {
+      identifier.pattern = '[0-9]{12}';
+    } else {
+      identifier.removeAttribute('pattern');
+    }
     identifier.minLength = isParticipant ? 12 : 3;
     identifier.maxLength = isParticipant ? 12 : 30;
     submitButton.firstChild.textContent = isParticipant

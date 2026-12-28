@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kegiatan - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+    <nav id="navMenu"></nav>
+    <span id="userBadge" class="user-badge"></span>
+    <a href="logout.html" class="btn btn-red btn-sm" style="margin-left:0.5rem">Keluar</a>
+  </div>
+</header>
+<main class="container">
+  <div id="authAlert" class="alert alert-error hidden"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem">
+    <h1>Kegiatan</h1>
+    <div id="createBtn" class="hidden"></div>
+  </div>
+  <form id="formKegiatan" class="card hidden" style="margin-bottom:1.5rem">
+    <h2 style="margin-bottom:1rem"><span class="dot"></span>Ajukan Kegiatan Baru</h2>
+    <div id="formAlert" class="alert alert-error hidden"></div>
+    <label>Nama kegiatan</label>
+    <input id="nama_kegiatan" type="text" required>
+    <label>Tanggal mulai</label>
+    <input id="tanggal_mulai" type="datetime-local" required>
+    <label>Tanggal selesai</label>
+    <input id="tanggal_selesai" type="datetime-local" required>
+    <label>Lokasi</label>
+    <input id="lokasi" type="text" required>
+    <label>Kuota peserta</label>
+    <input id="kuota" type="number" min="1" max="1000" required>
+    <label>Tanggal buka daftar</label>
+    <input id="tanggal_buka_daftar" type="datetime-local" required>
+    <label>Tanggal tutup daftar</label>
+    <input id="tanggal_tutup_daftar" type="datetime-local" required>
+    <div class="btn-group" style="margin-top:1rem">
+      <button type="submit" class="btn btn-primary">Ajukan</button>
+      <button type="button" class="btn btn-ghost" id="batalForm">Batal</button>
+    </div>
+  </form>
+  <div class="card">
+    <h2>Daftar Kegiatan</h2>
+    <div id="listAlert" class="alert alert-error hidden"></div>
+    <table>
+      <thead><tr><th>Nama</th><th>Tanggal</th><th>Lokasi</th><th>Kuota / Sisa</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody id="tbodyKegiatan"></tbody>
+    </table>
+  </div>
+  <div id="detailPanel" class="card hidden" style="margin-top:1rem">
+    <h2 id="detailJudul">Detail Kegiatan</h2>
+    <div id="detailIsi"></div>
+    <div class="btn-group" id="detailAksi" style="margin-top:1rem"></div>
+  </div>
+</main>
+<footer class="footer">SPKOM &mdash; Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</footer>
+<script src="app.js"></script>
+<script>
+const API = '/api';
+let myRole = '', myNim = '';
+let currentDetail = null;
+
+async function loadMe() {
+  const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+  if (!res.ok) { window.location.href = 'login.html'; return; }
+  const d = await res.json();
+  myRole = d.data.peran; myNim = d.data.username;
+  document.getElementById('userBadge').textContent = `${d.data.username} (${myRole})`;
+  buildNav(myRole);
+  setupCreateButton();
+  loadKegiatan();
+}
+
+function buildNav(role) {
+  const nav = document.getElementById('navMenu');
+  const links = [];
+  if (role === 'Peserta') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Pendaftaran Saya</a>', '<a href="presensi.html">Presensi</a>', '<a href="laporan.html">Sertifikat Saya</a>');
+  if (role === 'Panitia') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>', '<a href="presensi.html">Verifikasi Kehadiran</a>');
+  if (role === 'Ketua Organisasi') links.push('<a href="kegiatan.html">Persetujuan Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>');
+  if (role === 'Pembina') links.push('<a href="laporan.html">Laporan &amp; Sertifikat</a>');
+  if (role === 'Admin') links.push('<a href="admin.html">Kelola Akun Staf</a>');
+  links.push('<a href="logout.html">Keluar</a>');
+  nav.innerHTML = links.join('');
+}
+
+function setupCreateButton() {
+  const btn = document.getElementById('createBtn');
+  const form = document.getElementById('formKegiatan');
+  if (myRole === 'Panitia') {
+    btn.classList.remove('hidden');
+    btn.innerHTML = '<a href="#" class="btn btn-primary">+ Ajukan Kegiatan</a>';
+    btn.querySelector('a').onclick = (e) => { e.preventDefault(); form.classList.remove('hidden'); window.scrollTo({top: form.offsetTop, behavior:'smooth'}); };
+    document.getElementById('batalForm').onclick = () => form.classList.add('hidden');
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const alertEl = document.getElementById('formAlert');
+      alertEl.classList.add('hidden');
+      const body = {
+        nama_kegiatan: document.getElementById('nama_kegiatan').value,
+        tanggal_mulai: document.getElementById('tanggal_mulai').value,
+        tanggal_selesai: document.getElementById('tanggal_selesai').value,
+        lokasi: document.getElementById('lokasi').value,
+        kuota: parseInt(document.getElementById('kuota').value),
+        tanggal_buka_daftar: document.getElementById('tanggal_buka_daftar').value,
+        tanggal_tutup_daftar: document.getElementById('tanggal_tutup_daftar').value
+      };
+      const res = await fetch(`${API}/kegiatan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), credentials:'include' });
+      if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
+      form.reset(); form.classList.add('hidden'); loadKegiatan();
+    };
+  } else {
+    btn.classList.add('hidden');
+    form.classList.add('hidden');
+  }
+}
+
+function statusBadge(s) {
+  const map = { Diajukan:'badge-diajukan', Dibuka:'badge-dibuka', Ditolak:'badge-ditolak', Selesai:'badge-selesai' };
+  return `<span class="badge ${map[s]||''}">${s}</span>`;
+}
+
+async function loadKegiatan() {
+  const res = await fetch(`${API}/kegiatan`, { credentials:'include' });
+  const data = await res.json();
+  const tbody = document.getElementById('tbodyKegiatan');
+  tbody.innerHTML = '';
+  if (!data.ok || !data.data.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada kegiatan.</td></tr>'; return; }
+  for (const k of data.data) {
+    const tr = document.createElement('tr');
+    let aksi = '';
+    if (myRole === 'Ketua Organisasi' && k.status_kegiatan === 'Diajukan') {
+      aksi = `<button class="btn btn-red btn-sm" onclick="putuskan('${k.id_kegiatan}','Setuju')">Setuju</button> <button class="btn btn-ghost btn-sm" onclick="bukaTolak('${k.id_kegiatan}')">Tolak</button>`;
+    } else if (myRole === 'Panitia' && k.status_kegiatan === 'Ditolak') {
+      aksi = `<button class="btn btn-primary btn-sm" onclick="bukaRevisi('${k.id_kegiatan}')">Revisi & Ajukan Ulang</button>`;
+    } else if (myRole === 'Peserta' && k.status_kegiatan === 'Dibuka') {
+      aksi = `<a href="pendaftaran.html?id=${k.id_kegiatan}" class="btn btn-primary btn-sm">Daftar</a>`;
+    } else if (myRole === 'Pembina') {
+      aksi = `<a href="laporan.html?id=${k.id_kegiatan}" class="btn btn-ghost btn-sm">Laporan</a>`;
+    } else {
+      aksi = `<button class="btn btn-ghost btn-sm" onclick="lihatDetail('${k.id_kegiatan}')">Lihat</button>`;
+    }
+    tr.innerHTML = `<td><strong>${k.nama_kegiatan}</strong></td><td>${new Date(k.tanggal_mulai).toLocaleString('id-ID')}</td><td>${k.lokasi}</td><td>${k.sisa_kuota} / ${k.kuota}</td><td>${statusBadge(k.status_kegiatan)}</td><td>${aksi}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+window.putuskan = async (id, keputusan) => {
+  if (keputusan === 'Tolak') { bukaTolak(id); return; }
+  if (!confirm('Setujui kegiatan ini?')) return;
+  const res = await fetch(`${API}/kegiatan/${id}/putuskan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({keputusan:'Setuju', alasan_penolakan:null}), credentials:'include' });
+  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  loadKegiatan();
+};
+
+window.bukaTolak = async (id) => {
+  const alasan = prompt('Masukkan alasan penolakan:');
+  if (alasan === null) return;
+  if (!alasan.trim()) { alert('Alasan wajib diisi'); return; }
+  const res = await fetch(`${API}/kegiatan/${id}/putuskan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({keputusan:'Tolak', alasan_penolakan:alasan.trim()}), credentials:'include' });
+  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  loadKegiatan();
+};
+
+window.bukaRevisi = async (id) => {
+  const nama = prompt('Nama kegiatan baru:');
+  if (nama === null) return;
+  const mulai = prompt('Tanggal mulai (YYYY-MM-DDTHH:MM):');
+  const selesai = prompt('Tanggal selesai (YYYY-MM-DDTHH:MM):');
+  const lokasi = prompt('Lokasi:');
+  const kuota = prompt('Kuota:');
+  const buka = prompt('Tanggal buka daftar (YYYY-MM-DDTHH:MM):');
+  const tutup = prompt('Tanggal tutup daftar (YYYY-MM-DDTHH:MM):');
+  if ([nama,mulai,selesai,lokasi,kuota,buka,tutup].includes(null)) return;
+  const res = await fetch(`${API}/kegiatan/${id}/revisi`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({nama_kegiatan:nama,tanggal_mulai:mulai,tanggal_selesai:selesai,lokasi,kuota:parseInt(kuota),tanggal_buka_daftar:buka,tanggal_tutup_daftar:tutup}), credentials:'include' });
+  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  loadKegiatan();
+};
+
+window.lihatDetail = async (id) => {
+  const res = await fetch(`${API}/kegiatan/${id}`, { credentials:'include' });
+  const data = await res.json();
+  if (!data.ok) return alert('Gagal memuat detail');
+  const k = data.data;
+  currentDetail = k;
+  document.getElementById('detailJudul').textContent = k.nama_kegiatan;
+  document.getElementById('detailIsi').innerHTML = `
+    <p><strong>Tanggal:</strong> ${new Date(k.tanggal_mulai).toLocaleString('id-ID')} s.d. ${new Date(k.tanggal_selesai).toLocaleString('id-ID')}</p>
+    <p><strong>Lokasi:</strong> ${k.lokasi}</p>
+    <p><strong>Kuota:</strong> ${k.sisa_kuota} / ${k.kuota}</p>
+    <p><strong>Status:</strong> ${statusBadge(k.status_kegiatan)}</p>
+    ${k.alasan_penolakan ? `<p><strong>Alasan penolakan:</strong> ${k.alasan_penolakan}</p>` : ''}
+    <p><strong>Daftar:</strong> ${new Date(k.tanggal_buka_daftar).toLocaleString('id-ID')} s.d. ${new Date(k.tanggal_tutup_daftar).toLocaleString('id-ID')}</p>
+  `;
+  const aksi = document.getElementById('detailAksi');
+  if (myRole === 'Peserta' && k.status_kegiatan === 'Dibuka') {
+    aksi.innerHTML = `<a href="pendaftaran.html?id=${k.id_kegiatan}" class="btn btn-primary">Daftar Sekarang</a>`;
+  } else if (myRole === 'Pembina') {
+    aksi.innerHTML = `<a href="laporan.html?id=${k.id_kegiatan}" class="btn btn-primary">Buat Laporan</a>`;
+  } else {
+    aksi.innerHTML = '';
+  }
+  document.getElementById('detailPanel').classList.remove('hidden');
+};
+
+loadMe();
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dasbor - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+    <nav id="navMenu"></nav>
+    <span id="userBadge" class="user-badge"></span>
+    <a href="logout.html" class="btn btn-red btn-sm" style="margin-left:0.5rem">Keluar</a>
+  </div>
+</header>
+<main class="container">
+  <div id="authAlert" class="alert alert-error hidden"></div>
+  <h1 style="color:var(--navy); margin-bottom:1rem">Dasbor SPKOM</h1>
+  <div class="stat-row" id="stats"></div>
+  <div class="role-grid" id="roleActions"></div>
+  <div class="card">
+    <h2>Notifikasi Terbaru</h2>
+    <div id="notifList" class="empty-state">Memuat notifikasi...</div>
+  </div>
+</main>
+<footer class="footer">SPKOM &mdash; Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</footer>
+<script src="app.js"></script>
+<script>
+const API = '/api';
+let myRole = '';
+let myNim = '';
+
+async function loadMe() {
+  const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+  if (!res.ok) { window.location.href = 'login.html'; return; }
+  const data = await res.json();
+  myRole = data.data.peran;
+  myNim = data.data.username;
+  document.getElementById('userBadge').textContent = `${data.data.username} (${myRole})`;
+  buildNav(myRole);
+  renderDashboard(myRole);
+}
+
+function buildNav(role) {
+  const nav = document.getElementById('navMenu');
+  const links = [];
+  if (role === 'Peserta') {
+    links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Pendaftaran Saya</a>', '<a href="presensi.html">Presensi</a>', '<a href="laporan.html">Sertifikat Saya</a>');
+  } else if (role === 'Panitia') {
+    links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>', '<a href="presensi.html">Verifikasi Kehadiran</a>');
+  } else if (role === 'Ketua Organisasi') {
+    links.push('<a href="kegiatan.html">Persetujuan Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>');
+  } else if (role === 'Pembina') {
+    links.push('<a href="laporan.html">Laporan &amp; Sertifikat</a>');
+  } else if (role === 'Admin') {
+    links.push('<a href="admin.html">Kelola Akun Staf</a>');
+  }
+  links.push('<a href="logout.html">Keluar</a>');
+  nav.innerHTML = links.join('');
+}
+
+async function renderDashboard(role) {
+  const stats = document.getElementById('stats');
+  const actions = document.getElementById('roleActions');
+  const notif = document.getElementById('notifList');
+
+  try {
+    const notifRes = await fetch(`${API}/notifikasi`, { credentials: 'include' });
+    const notifData = await notifRes.json();
+    if (notifData.ok && notifData.data.length) {
+      notif.innerHTML = notifData.data.map(n => `<div style="padding:0.6rem;border-bottom:1px solid var(--border);font-size:0.9rem;"><div style="font-weight:600;color:var(--navy)">${n.judul}</div><div style="color:var(--grey);font-size:0.85rem">${n.isi}</div></div>`).join('');
+    } else {
+      notif.innerHTML = '<div class="empty-state">Tidak ada notifikasi.</div>';
+    }
+  } catch (e) {
+    notif.innerHTML = '<div class="alert alert-error">Gagal memuat notifikasi.</div>';
+  }
+
+  let html = '';
+  if (role === 'Peserta') {
+    html = `
+      <div class="stat-card"><div class="val" id="statPeserta">-</div><div class="lbl">Kegiatan terdaftar</div></div>
+      <div class="stat-card"><div class="val" id="statHadir">-</div><div class="lbl">Terverifikasi hadir</div></div>
+      <div style="grid-column:1/-1">
+        <div class="card"><h2>Tautan cepat</h2>
+        <div class="btn-group" style="margin-top:1rem">
+          <a href="kegiatan.html" class="btn btn-primary">Lihat Kegiatan</a>
+          <a href="pendaftaran.html" class="btn btn-ghost">Pendaftaran Saya</a>
+          <a href="presensi.html" class="btn btn-ghost">Presensi</a>
+          <a href="laporan.html" class="btn btn-ghost">Sertifikat Saya</a>
+        </div></div>
+      </div>`;
+  } else if (role === 'Panitia') {
+    html = `
+      <div class="stat-card"><div class="val" id="statKegiatan">-</div><div class="lbl">Kegiatan saya</div></div>
+      <div class="stat-card"><div class="val" id="statPendaftar">-</div><div class="lbl">Total pendaftar</div></div>
+      <div style="grid-column:1/-1">
+        <div class="card"><h2>Tautan cepat</h2>
+        <div class="btn-group" style="margin-top:1rem">
+          <a href="kegiatan.html" class="btn btn-primary">Ajukan Kegiatan</a>
+          <a href="pendaftaran.html" class="btn btn-ghost">Daftar Peserta</a>
+          <a href="presensi.html" class="btn btn-ghost">Verifikasi Kehadiran</a>
+        </div></div>
+      </div>`;
+  } else if (role === 'Ketua Organisasi') {
+    html = `
+      <div class="stat-card"><div class="val" id="statPending">-</div><div class="lbl">Menunggu persetujuan</div></div>
+      <div class="stat-card"><div class="val" id="statDibuka">-</div><div class="lbl">Kegiatan dibuka</div></div>
+      <div style="grid-column:1/-1">
+        <div class="card"><h2>Tautan cepat</h2>
+        <div class="btn-group" style="margin-top:1rem">
+          <a href="kegiatan.html" class="btn btn-primary">Persetujuan Kegiatan</a>
+          <a href="pendaftaran.html" class="btn btn-ghost">Daftar Peserta</a>
+        </div></div>
+      </div>`;
+  } else if (role === 'Pembina') {
+    html = `
+      <div class="stat-card"><div class="val" id="statLaporan">-</div><div class="lbl">Laporan untuk disahkan</div></div>
+      <div style="grid-column:1/-1">
+        <div class="card"><h2>Tautan cepat</h2>
+        <div class="btn-group" style="margin-top:1rem">
+          <a href="laporan.html" class="btn btn-primary">Laporan &amp; Sertifikat</a>
+        </div></div>
+      </div>`;
+  } else if (role === 'Admin') {
+    html = `
+      <div class="stat-card"><div class="val" id="statUsers">-</div><div class="lbl">Total akun</div></div>
+      <div style="grid-column:1/-1">
+        <div class="card"><h2>Tautan cepat</h2>
+        <div class="btn-group" style="margin-top:1rem">
+          <a href="admin.html" class="btn btn-primary">Kelola Akun Staf</a>
+        </div></div>
+      </div>`;
+  }
+  actions.innerHTML = html;
+
+  if (role === 'Peserta') {
+    try {
+      const regRes = await fetch(`${API}/pendaftaran`, { credentials: 'include' });
+      const regData = await regRes.json();
+      const myRegs = regData.ok ? regData.data.filter(r => r.nim === myNim) : [];
+      document.getElementById('statPeserta').textContent = myRegs.length;
+      const verified = myRegs.filter(r => r.status_pendaftaran === 'Aktif').length;
+      document.getElementById('statHadir').textContent = verified;
+    } catch (e) {}
+  } else if (role === 'Admin') {
+    try {
+      const userRes = await fetch(`${API}/admin/pengguna`, { credentials: 'include' });
+      const userData = await userRes.json();
+      document.getElementById('statUsers').textContent = userData.ok ? userData.data.length : 0;
+    } catch (e) {}
+  }
+}
+
+loadMe();
+</script>
+</body>
+</html>

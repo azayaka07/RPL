@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laporan &amp; Sertifikat - SPKOM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="logo">SPKOM<span>.</span></div>
+    <nav id="navMenu"></nav>
+    <span id="userBadge" class="user-badge"></span>
+    <a href="logout.html" class="btn btn-red btn-sm" style="margin-left:0.5rem">Keluar</a>
+  </div>
+</header>
+<main class="container">
+  <div id="authAlert" class="alert alert-error hidden"></div>
+  <h1 style="color:var(--navy);margin-bottom:1rem">Laporan &amp; Sertifikat</h1>
+  <div class="grid-2">
+    <div class="card" id="pembinaPanel" class="hidden">
+      <h2>Buat Laporan &amp; Terbitkan Sertifikat</h2>
+      <div id="laporanAlert" class="alert alert-error hidden"></div>
+      <label>Pilih kegiatan (sudah selesai)</label>
+      <select id="pilihKegiatan" required></select>
+      <button type="button" class="btn btn-primary" style="width:100%" onclick="buatLaporan()">Susun Laporan &amp; Terbitkan Sertifikat</button>
+    </div>
+    <div class="card" id="sertifikatPanel">
+      <h2>Sertifikat Saya</h2>
+      <label>Pilih kegiatan</label>
+      <select id="pilihKegiatanSaya" required></select>
+      <div id="daftarSertifikat"></div>
+    </div>
+  </div>
+  <div class="card" id="verifikasiPanel" class="hidden">
+    <h2>Verifikasi Sertifikat (Pembina)</h2>
+    <table id="tabelSertifikat">
+      <thead><tr><th>Peserta</th><th>NIM</th><th>Nomor Sertifikat</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody id="tbodySertifikat"></tbody>
+    </table>
+  </div>
+</main>
+<footer class="footer">SPKOM &mdash; Sistem Pengelolaan Kegiatan Organisasi Mahasiswa</footer>
+<script src="app.js"></script>
+<script>
+const API = '/api';
+let myRole = '', myNim = '';
+
+async function loadMe() {
+  const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+  if (!res.ok) { window.location.href = 'login.html'; return; }
+  const d = await res.json();
+  myRole = d.data.peran; myNim = d.data.username;
+  document.getElementById('userBadge').textContent = `${d.data.username} (${myRole})`;
+  buildNav(myRole);
+  document.getElementById('pembinaPanel').classList.toggle('hidden', myRole !== 'Pembina');
+  document.getElementById('verifikasiPanel').classList.toggle('hidden', myRole !== 'Pembina');
+  document.getElementById('sertifikatPanel').classList.toggle('hidden', myRole !== 'Peserta');
+  loadKegiatanList();
+  if (myRole === 'Peserta') loadSertifikatSaya();
+  if (myRole === 'Pembina') loadVerifikasiSertifikat();
+}
+
+function buildNav(role) {
+  const nav = document.getElementById('navMenu');
+  const links = [];
+  if (role === 'Peserta') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Pendaftaran Saya</a>', '<a href="presensi.html">Presensi</a>', '<a href="laporan.html">Sertifikat Saya</a>');
+  if (role === 'Panitia') links.push('<a href="kegiatan.html">Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>', '<a href="presensi.html">Verifikasi Kehadiran</a>');
+  if (role === 'Ketua Organisasi') links.push('<a href="kegiatan.html">Persetujuan Kegiatan</a>', '<a href="pendaftaran.html">Daftar Peserta</a>');
+  if (role === 'Pembina') links.push('<a href="laporan.html">Laporan &amp; Sertifikat</a>');
+  if (role === 'Admin') links.push('<a href="admin.html">Kelola Akun Staf</a>');
+  links.push('<a href="logout.html">Keluar</a>');
+  nav.innerHTML = links.join('');
+}
+
+async function loadKegiatanList() {
+  const res = await fetch(`${API}/kegiatan`, { credentials:'include' });
+  const data = await res.json();
+  const sel1 = document.getElementById('pilihKegiatan');
+  const sel2 = document.getElementById('pilihKegiatanSaya');
+  sel1.innerHTML = '<option value="">-- Pilih --</option>';
+  sel2.innerHTML = '<option value="">-- Pilih --</option>';
+  if (!data.ok) return;
+  for (const k of data.data) {
+    const o1 = `<option value="${k.id_kegiatan}">${k.nama_kegiatan} (${k.status_kegiatan})</option>`;
+    const o2 = `<option value="${k.id_kegiatan}">${k.nama_kegiatan}</option>`;
+    sel1.innerHTML += o1;
+    sel2.innerHTML += o2;
+  }
+}
+
+async function buatLaporan() {
+  const alertEl = document.getElementById('laporanAlert');
+  alertEl.classList.add('hidden');
+  const id_kegiatan = document.getElementById('pilihKegiatan').value;
+  const res = await fetch(`${API}/laporan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id_kegiatan}), credentials:'include' });
+  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
+  const d = await res.json();
+  alertEl.className = 'alert alert-success';
+  alertEl.textContent = `Laporan disusun. ${d.data.jumlah_sertifikat} sertifikat dibuat.`;
+  alertEl.classList.remove('hidden');
+  loadVerifikasiSertifikat();
+}
+
+async function loadVerifikasiSertifikat() {
+  const tbody = document.getElementById('tbodySertifikat');
+  tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Memuat...</td></tr>';
+  const sel = document.getElementById('pilihKegiatan');
+  const idKegiatan = sel.value;
+  if (!idKegiatan) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Pilih kegiatan.</td></tr>'; return; }
+  const res = await fetch(`${API}/sertifikat?id_kegiatan=${idKegiatan}`, { credentials:'include' });
+  const data = await res.json();
+  tbody.innerHTML = '';
+  if (!data.ok || !data.data.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada sertifikat.</td></tr>'; return; }
+  for (const s of data.data) {
+    const tr = document.createElement('tr');
+    const cur = s.status_pengesahan;
+    let aksi = '';
+    if (cur === 'Belum') {
+      aksi = `<button class="btn btn-primary btn-sm" onclick="sahkan('${s.no_sertifikat}',true)">Sahkan</button> <button class="btn btn-red btn-sm" onclick="sahkan('${s.no_sertifikat}',false)">Tolak</button>`;
+    } else {
+      aksi = `<span class="badge badge-terverifikasi">${cur}</span>`;
+    }
+    tr.innerHTML = `<td>${s.nama_peserta||s.nim}</td><td>${s.nim}</td><td><code>${s.no_sertifikat}</code></td><td><span class="badge ${cur==='Sah'?'badge-terverifikasi':'badge-menunggu'}">${cur}</span></td><td>${aksi}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+async function loadSertifikatSaya() {
+  const sel = document.getElementById('pilihKegiatanSaya');
+  const container = document.getElementById('daftarSertifikat');
+  sel.onchange = async () => {
+    const idKegiatan = sel.value;
+    if (!idKegiatan) { container.innerHTML = ''; return; }
+    const res = await fetch(`${API}/sertifikat?id_kegiatan=${idKegiatan}`, { credentials:'include' });
+    const data = await res.json();
+    container.innerHTML = '';
+    if (!data.ok || !data.data.length) { container.innerHTML = '<div class="empty-state">Belum ada sertifikat untuk kegiatan ini.</div>'; return; }
+    const mine = data.data.filter(s => s.nim === myNim);
+    if (!mine.length) { container.innerHTML = '<div class="empty-state">Anda belum memiliki sertifikat untuk kegiatan ini.</div>'; return; }
+    for (const s of mine) {
+      container.innerHTML += `<div style="border:1px solid var(--border);border-radius:8px;padding:1rem;margin-bottom:0.5rem;background:var(--white)"><div style="font-weight:700;color:var(--navy)">${s.nama_kegiatan||'Kegiatan'}</div><div><strong>Nomor:</strong> ${s.no_sertifikat}</div><div><strong>Status:</strong> <span class="badge ${s.status_pengesahan==='Sah'?'badge-terverifikasi':'badge-menunggu'}">${s.status_pengesahan}</span></div></div>`;
+    }
+  };
+}
+
+window.sahkan = async (no, sah) => {
+  const res = await fetch(`${API}/laporan/${encodeURIComponent(no)}/sahkan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sah}), credentials:'include' });
+  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  loadVerifikasiSertifikat();
+};
+
+loadMe();
+</script>
+</body>
+</html>
