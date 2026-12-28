@@ -911,4 +911,7 @@ app.onError((err, c) => {
   return c.json({ ok: false, error: message }, 400);
 });
 
-export default app;
+// Pages Functions requires a named request handler. Hono serves the API
+// through this catch-all route while Pages continues serving frontend assets.
+export const onRequest: PagesFunction<Env> = ({ request, env }) =>
+  app.fetch(request, env);
