@@ -23,16 +23,13 @@ async function hashPassword(password: string): Promise<string> {
   const salt = randomHex(16);
   const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
-    'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+    'raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']
   );
-  const derived = await crypto.subtle.deriveKey(
+  const raw = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt: enc.encode(salt), iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
     keyMaterial,
-    { name: 'PBKDF2', length: PBKDF2_KEYLEN * 8 },
-    false,
-    ['deriveKey']
+    PBKDF2_KEYLEN * 8
   );
-  const raw = await crypto.subtle.exportKey('raw', derived);
   const hash = Array.from(new Uint8Array(raw), b => b.toString(16).padStart(2, '0')).join('');
   return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
 }
@@ -45,16 +42,13 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   const hash = parts[3];
   const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
-    'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+    'raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']
   );
-  const derived = await crypto.subtle.deriveKey(
+  const raw = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt: enc.encode(salt), iterations, hash: 'SHA-256' },
     keyMaterial,
-    { name: 'PBKDF2', length: PBKDF2_KEYLEN * 8 },
-    false,
-    ['deriveKey']
+    PBKDF2_KEYLEN * 8
   );
-  const raw = await crypto.subtle.exportKey('raw', derived);
   const computed = Array.from(new Uint8Array(raw), b => b.toString(16).padStart(2, '0')).join('');
   return computed === hash;
 }
