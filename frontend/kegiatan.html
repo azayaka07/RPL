@@ -95,6 +95,13 @@ function setupCreateButton() {
     btn.innerHTML = '<a href="#" class="btn btn-primary">+ Ajukan Kegiatan</a>';
     btn.querySelector('a').onclick = (e) => { e.preventDefault(); form.classList.remove('hidden'); window.scrollTo({top: form.offsetTop, behavior:'smooth'}); };
     document.getElementById('batalForm').onclick = () => form.classList.add('hidden');
+    let invalidToastQueued = false;
+    form.addEventListener('invalid', () => {
+      if (invalidToastQueued) return;
+      invalidToastQueued = true;
+      showToast('Lengkapi semua kolom wajib sebelum mengajukan.', 'error');
+      setTimeout(() => { invalidToastQueued = false; }, 0);
+    }, true);
     form.onsubmit = async (e) => {
       e.preventDefault();
       const alertEl = document.getElementById('formAlert');
