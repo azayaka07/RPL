@@ -105,11 +105,12 @@ document.getElementById('formDaftar').onsubmit = async (e) => {
   const nama_peserta = document.getElementById('nama_peserta').value;
   const email = document.getElementById('email').value;
   const res = await fetch(`${API}/pendaftaran`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id_kegiatan, nama_peserta, email}), credentials:'include' });
-  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
+  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Pendaftaran gagal.'; alertEl.classList.remove('hidden'); showToast(alertEl.textContent, 'error'); return; }
   const d = await res.json();
   alertEl.className = 'alert alert-success';
   alertEl.textContent = `Berhasil daftar. Kode registrasi: ${d.data.kode_registrasi}`;
   alertEl.classList.remove('hidden');
+  showToast(`Berhasil mengikuti kegiatan. Kode registrasi: ${d.data.kode_registrasi}`);
   document.getElementById('formDaftar').reset();
   loadKegiatanList();
   loadMyPendaftaran();
@@ -118,7 +119,8 @@ document.getElementById('formDaftar').onsubmit = async (e) => {
 window.batalPendaftaran = async (kode) => {
   if (!confirm('Yakin ingin membatalkan pendaftaran ini?')) return;
   const res = await fetch(`${API}/pendaftaran/${kode}/batal`, { method:'POST', credentials:'include' });
-  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  if (!res.ok) { const error = await res.json(); showToast(error.error || 'Pembatalan pendaftaran gagal.', 'error'); return; }
+  showToast('Pendaftaran kegiatan berhasil dibatalkan.');
   loadMyPendaftaran();
   loadKegiatanList();
 };

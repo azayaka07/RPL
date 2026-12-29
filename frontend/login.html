@@ -54,13 +54,16 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
       const err = await res.json();
       alertEl.textContent = err.error || 'Login gagal';
       alertEl.classList.remove('hidden');
+      showToast(alertEl.textContent, 'error');
       return;
     }
     await res.json();
-    window.location.href = 'dashboard.html';
+    showToast('Berhasil masuk.');
+    setTimeout(() => { window.location.href = 'dashboard.html'; }, 900);
   } catch (err) {
     alertEl.textContent = 'Terjadi kesalahan jaringan';
     alertEl.classList.remove('hidden');
+    showToast(alertEl.textContent, 'error');
   }
 });
 </script>

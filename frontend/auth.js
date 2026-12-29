@@ -17,14 +17,17 @@ async function kirimForm(form, endpoint) {
 
     if (!response.ok) {
       tampilkanPesan(result.pesan || 'Permintaan tidak dapat diproses.', false);
+      if (typeof showToast === 'function') showToast(result.pesan || 'Permintaan tidak dapat diproses.', 'error');
       return;
     }
     tampilkanPesan(result.pesan, true);
+    if (typeof showToast === 'function') showToast(result.pesan || 'Berhasil.');
     if (result.redirect) {
       window.location.assign(result.redirect);
     }
   } catch {
     tampilkanPesan('Tidak dapat terhubung ke server. Coba lagi.', false);
+    if (typeof showToast === 'function') showToast('Tidak dapat terhubung ke server. Coba lagi.', 'error');
   }
 }
 

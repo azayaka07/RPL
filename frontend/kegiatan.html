@@ -99,6 +99,8 @@ function setupCreateButton() {
       e.preventDefault();
       const alertEl = document.getElementById('formAlert');
       alertEl.classList.add('hidden');
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
       const body = {
         nama_kegiatan: document.getElementById('nama_kegiatan').value,
         tanggal_mulai: document.getElementById('tanggal_mulai').value,
@@ -108,9 +110,26 @@ function setupCreateButton() {
         tanggal_buka_daftar: document.getElementById('tanggal_buka_daftar').value,
         tanggal_tutup_daftar: document.getElementById('tanggal_tutup_daftar').value
       };
-      const res = await fetch(`${API}/kegiatan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), credentials:'include' });
-      if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
-      form.reset(); form.classList.add('hidden'); loadKegiatan();
+      try {
+        const res = await fetch(`${API}/kegiatan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), credentials:'include' });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.ok) {
+          alertEl.textContent = result.error || `Pengajuan gagal (HTTP ${res.status}).`;
+          alertEl.classList.remove('hidden');
+          showToast(alertEl.textContent, 'error');
+          return;
+        }
+        form.reset();
+        form.classList.add('hidden');
+        showToast('Pengajuan kegiatan berhasil dikirim ke Ketua.');
+        await loadKegiatan();
+      } catch (error) {
+        alertEl.textContent = 'Tidak dapat menghubungi server. Coba muat ulang halaman dan ajukan lagi.';
+        alertEl.classList.remove('hidden');
+        showToast(alertEl.textContent, 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
     };
   } else {
     btn.classList.add('hidden');
@@ -124,11 +143,21 @@ function statusBadge(s) {
 }
 
 async function loadKegiatan() {
-  const res = await fetch(`${API}/kegiatan`, { credentials:'include' });
-  const data = await res.json();
   const tbody = document.getElementById('tbodyKegiatan');
+  const alertEl = document.getElementById('listAlert');
+  alertEl.classList.add('hidden');
   tbody.innerHTML = '';
-  if (!data.ok || !data.data.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada kegiatan.</td></tr>'; return; }
+  try {
+    const res = await fetch(`${API}/kegiatan`, { credentials:'include' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok || !Array.isArray(data.data)) {
+      alertEl.textContent = data.error || `Daftar kegiatan gagal dimuat (HTTP ${res.status}).`;
+      alertEl.classList.remove('hidden');
+      showToast(alertEl.textContent, 'error');
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Daftar kegiatan gagal dimuat.</td></tr>';
+      return;
+    }
+    if (!data.data.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada kegiatan.</td></tr>'; return; }
   for (const k of data.data) {
     const tr = document.createElement('tr');
     let aksi = '';
@@ -146,22 +175,30 @@ async function loadKegiatan() {
     tr.innerHTML = `<td><strong>${k.nama_kegiatan}</strong></td><td>${new Date(k.tanggal_mulai).toLocaleString('id-ID')}</td><td>${k.lokasi}</td><td>${k.sisa_kuota} / ${k.kuota}</td><td>${statusBadge(k.status_kegiatan)}</td><td>${aksi}</td>`;
     tbody.appendChild(tr);
   }
+  } catch (error) {
+    alertEl.textContent = 'Tidak dapat menghubungi server untuk memuat kegiatan.';
+    alertEl.classList.remove('hidden');
+    showToast(alertEl.textContent, 'error');
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Daftar kegiatan gagal dimuat.</td></tr>';
+  }
 }
 
 window.putuskan = async (id, keputusan) => {
   if (keputusan === 'Tolak') { bukaTolak(id); return; }
   if (!confirm('Setujui kegiatan ini?')) return;
   const res = await fetch(`${API}/kegiatan/${id}/putuskan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({keputusan:'Setuju', alasan_penolakan:null}), credentials:'include' });
-  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  if (!res.ok) { const error = await res.json(); showToast(error.error || 'Persetujuan gagal.', 'error'); return; }
+  showToast('Kegiatan berhasil disetujui dan dibuka untuk pendaftaran.');
   loadKegiatan();
 };
 
 window.bukaTolak = async (id) => {
   const alasan = prompt('Masukkan alasan penolakan:');
   if (alasan === null) return;
-  if (!alasan.trim()) { alert('Alasan wajib diisi'); return; }
+  if (!alasan.trim()) { showToast('Alasan penolakan wajib diisi.', 'error'); return; }
   const res = await fetch(`${API}/kegiatan/${id}/putuskan`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({keputusan:'Tolak', alasan_penolakan:alasan.trim()}), credentials:'include' });
-  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  if (!res.ok) { const error = await res.json(); showToast(error.error || 'Penolakan kegiatan gagal.', 'error'); return; }
+  showToast('Kegiatan berhasil ditolak.');
   loadKegiatan();
 };
 
@@ -176,14 +213,15 @@ window.bukaRevisi = async (id) => {
   const tutup = prompt('Tanggal tutup daftar (YYYY-MM-DDTHH:MM):');
   if ([nama,mulai,selesai,lokasi,kuota,buka,tutup].includes(null)) return;
   const res = await fetch(`${API}/kegiatan/${id}/revisi`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({nama_kegiatan:nama,tanggal_mulai:mulai,tanggal_selesai:selesai,lokasi,kuota:parseInt(kuota),tanggal_buka_daftar:buka,tanggal_tutup_daftar:tutup}), credentials:'include' });
-  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  if (!res.ok) { const error = await res.json(); showToast(error.error || 'Pengajuan ulang gagal.', 'error'); return; }
+  showToast('Revisi kegiatan berhasil dikirim ulang ke Ketua.');
   loadKegiatan();
 };
 
 window.lihatDetail = async (id) => {
   const res = await fetch(`${API}/kegiatan/${id}`, { credentials:'include' });
   const data = await res.json();
-  if (!data.ok) return alert('Gagal memuat detail');
+  if (!data.ok) { showToast(data.error || 'Gagal memuat detail kegiatan.', 'error'); return; }
   const k = data.data;
   currentDetail = k;
   document.getElementById('detailJudul').textContent = k.nama_kegiatan;

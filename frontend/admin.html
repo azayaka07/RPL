@@ -99,10 +99,11 @@ document.getElementById('formCreate').onsubmit = async (e) => {
   const alertEl = document.getElementById('createAlert');
   alertEl.classList.add('hidden');
   const res = await fetch(`${API}/admin/pengguna`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:document.getElementById('cUsername').value, password:document.getElementById('cPassword').value, peran:document.getElementById('cPeran').value}), credentials:'include' });
-  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Gagal'; alertEl.classList.remove('hidden'); return; }
+  if (!res.ok) { const err = await res.json(); alertEl.textContent = err.error || 'Pembuatan akun gagal.'; alertEl.classList.remove('hidden'); showToast(alertEl.textContent, 'error'); return; }
   alertEl.className = 'alert alert-success';
   alertEl.textContent = 'Akun staf berhasil dibuat.';
   alertEl.classList.remove('hidden');
+  showToast('Akun staf berhasil dibuat.');
   document.getElementById('formCreate').reset();
   loadAkun();
 };
@@ -110,14 +111,16 @@ document.getElementById('formCreate').onsubmit = async (e) => {
 window.nonaktifkan = async (id) => {
   if (!confirm('Nonaktifkan akun ini?')) return;
   const res = await fetch(`${API}/admin/pengguna/${id}/nonaktifkan`, { method:'POST', credentials:'include' });
-  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  if (!res.ok) { const error = await res.json(); showToast(error.error || 'Akun gagal dinonaktifkan.', 'error'); return; }
+  showToast('Akun berhasil dinonaktifkan.');
   loadAkun();
 };
 
 window.bukaKunci = async (id) => {
   if (!confirm('Buka kunci akun ini?')) return;
   const res = await fetch(`${API}/admin/pengguna/${id}/buka-kunci`, { method:'POST', credentials:'include' });
-  if (!res.ok) { alert((await res.json()).error || 'Gagal'); return; }
+  if (!res.ok) { const error = await res.json(); showToast(error.error || 'Akun gagal dibuka kuncinya.', 'error'); return; }
+  showToast('Akun berhasil dibuka kuncinya.');
   loadAkun();
 };
 

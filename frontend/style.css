@@ -71,6 +71,13 @@ tr:hover { background: #FBFCFE; }
 .alert-success { background: #E9F7EF; color: var(--success); border: 1px solid #C3E6CB; }
 .alert-info { background: #E8F0FE; color: var(--navy); border: 1px solid #B4C9EA; }
 
+.toast-region { position: fixed; top: 1rem; right: 1rem; z-index: 1000; display: grid; gap: 0.6rem; width: min(380px, calc(100vw - 2rem)); pointer-events: none; }
+.toast { padding: 0.9rem 1rem; border-radius: 8px; color: var(--white); background: var(--navy); box-shadow: 0 8px 24px rgba(14,26,43,0.22); opacity: 0; transform: translateY(-8px); transition: opacity 0.2s ease, transform 0.2s ease; cursor: pointer; pointer-events: auto; }
+.toast-visible { opacity: 1; transform: translateY(0); }
+.toast-success { background: var(--success); }
+.toast-error { background: var(--danger); }
+.toast-info { background: #245A9C; }
+
 .footer { text-align: center; padding: 1.5rem; color: var(--grey); font-size: 0.85rem; border-top: 1px solid var(--border); }
 .hidden { display: none !important; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }

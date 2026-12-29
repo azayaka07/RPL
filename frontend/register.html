@@ -56,6 +56,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   if (password !== confirm) {
     alertEl.textContent = 'Konfirmasi kata sandi tidak cocok';
     alertEl.classList.remove('hidden');
+    showToast(alertEl.textContent, 'error');
     return;
   }
   try {
@@ -68,15 +69,18 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
       const err = await res.json();
       alertEl.textContent = err.error || 'Pendaftaran gagal';
       alertEl.classList.remove('hidden');
+      showToast(alertEl.textContent, 'error');
       return;
     }
     alertEl.className = 'alert alert-success';
     alertEl.textContent = 'Akun berhasil dibuat. Silakan masuk.';
     alertEl.classList.remove('hidden');
+    showToast(alertEl.textContent);
     setTimeout(() => { window.location.href = 'login.html'; }, 1500);
   } catch (err) {
     alertEl.textContent = 'Terjadi kesalahan jaringan';
     alertEl.classList.remove('hidden');
+    showToast(alertEl.textContent, 'error');
   }
 });
 </script>
