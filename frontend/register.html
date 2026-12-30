@@ -63,7 +63,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: nim, password, peran: 'Peserta' })
+      body: JSON.stringify({ username: nim, nama_pengguna: nama, email, password, peran: 'Peserta' })
     });
     if (!res.ok) {
       const err = await res.json();

@@ -10,4 +10,4 @@ database_id = "65fb7c43-ca2d-4d61-bdf6-730a37a268d5"
 [vars]
 APP_URL = "https://spkom.pages.dev"
 
-# Pages Functions ada di ./functions dan dideploy bersama folder frontend.
+# Pages Functions ada di ./backend/functions; gunakan direktori ini saat deploy.

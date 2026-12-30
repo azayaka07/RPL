@@ -18,7 +18,7 @@ async function loadCertificates() {
       return;
     }
 
-    certificates.forEach((certificate) => {
+    certificates.forEach((sertifikat) => {
       const sheet = document.createElement('article');
       sheet.className = 'certificate';
       const title = document.createElement('h1');
@@ -26,18 +26,18 @@ async function loadCertificates() {
       const caption = document.createElement('p');
       caption.textContent = 'Diberikan kepada';
       const name = document.createElement('h2');
-      name.textContent = certificate.nama_peserta;
+      name.textContent = sertifikat.nama_peserta;
       const description = document.createElement('p');
-      description.textContent = `Atas partisipasi dalam kegiatan ${certificate.nama_kegiatan}.`;
-      const number = document.createElement('p');
-      number.textContent = `Nomor sertifikat: ${certificate.no_sertifikat}`;
+      description.textContent = `Atas partisipasi dalam kegiatan ${sertifikat.nama_kegiatan}.`;
+      const certificateNumber = document.createElement('p');
+      certificateNumber.textContent = `Nomor sertifikat: ${String(sertifikat.no_sertifikat)}`;
       const date = document.createElement('p');
-      date.textContent = `Tanggal kegiatan: ${new Date(certificate.tanggal_mulai).toLocaleDateString('id-ID')}`;
+      date.textContent = `Tanggal terbit: ${new Date(sertifikat.tanggal_terbit).toLocaleDateString('id-ID')}`;
       const print = document.createElement('button');
       print.className = 'no-print';
       print.textContent = 'Cetak / Simpan sebagai PDF';
       print.addEventListener('click', () => window.print());
-      sheet.append(title, caption, name, description, number, date, print);
+      sheet.append(title, caption, name, description, certificateNumber, date, print);
       root.append(sheet);
     });
   } catch (error) {

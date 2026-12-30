@@ -1,6 +1,6 @@
 # SPKOM - Sistem Pengelolaan Kegiatan Organisasi Mahasiswa
 
-Stack: Cloudflare Pages + Pages Functions (Hono, TypeScript) + Cloudflare D1.
+Stack: Cloudflare Pages + Pages Functions (Hono, JavaScript) + Cloudflare D1.
 Bahasa antarmuka: Indonesia. Tanpa SMTP (bukti pendaftaran dan notifikasi ditampilkan di layar, dicatat di tabel `notifikasi`).
 
 ## Akun seed (Admin)
@@ -21,8 +21,8 @@ Ganti kata sandi segera setelah login pertama kali.
 database/             # File database D1
   schema.sql          # Migrasi D1 (jalankan di D1 Console)
   seed.sql            # Seed 1 akun Admin
-backend/              # Backend API (Hono, TypeScript)
-  functions/api/[[path]].ts   # Route, service, data access
+backend/              # Backend API (Hono, JavaScript)
+  functions/api/[[path]].js   # Penghubung route API
 frontend/             # Frontend statis (HTML + JS + CSS)
   index.html          # Landing page
   login.html          # Login semua peran
@@ -36,7 +36,7 @@ frontend/             # Frontend statis (HTML + JS + CSS)
   admin.html          # Kelola akun staf (Admin)
   style.css           # Gaya tampilan
   app.js              # Utilitas bersama
-package.json          # Dependensi (hono, typescript)
+package.json          # Dependensi (hono, wrangler)
 wrangler.toml         # Konfigurasi Pages + binding D1
 README.md             # Panduan ini
 ```
@@ -51,21 +51,22 @@ README.md             # Panduan ini
 
 ### B. Jalankan migrasi dan seed
 1. Di halaman database D1, buka tab **SQL** / **Console**.
-2. Salin seluruh isi `database/schema.sql` → **Run** (membuat 8 tabel).
+2. Untuk database baru, salin seluruh isi `database/schema.sql` → **Run**.
+   Untuk database yang sudah ada, jalankan `database/migrations/001_align_class_diagram.sql` satu kali.
 3. Salin seluruh isi `database/seed.sql` → **Run** (membuat 1 akun Admin).
 4. Verifikasi:
    ```sql
    SELECT id_pengguna, username, peran, status_akun FROM pengguna;
    -- harapan: baris admin, status Aktif
    SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;
-   -- harapan: kegiatan, kehadiran, notifikasi, pendaftaran, pengguna, sertifikat, sesi
+   -- harapan: kegiatan, kehadiran, laporan_kegiatan, notifikasi, pendaftaran, pengguna, sertifikat, sesi
    ```
 
 ### C. Buat Pages project dan binding D1
 1. **Workers & Pages** → **Create application** → **Pages**.
 2. Pilih **Connect to Git** (rekomendasi, sehingga `npm install` dijalankan otomatis) atau **Direct upload**.
-   - Jika Direct upload: unggah isi folder `frontend/` beserta folder `backend/functions` (kecuali `node_modules`).
-   - Pastikan folder `backend/functions` tersedia di root upload atau konfigurasikan Functions directory di dashboard menjadi `backend/functions`.
+   - Jika Direct upload: unggah isi folder `frontend/` dan sertakan folder `backend/functions` di root proyek upload.
+   - Konfigurasikan Functions directory di dashboard menjadi `backend/functions`.
 3. Setelah project dibuat: **Settings** → **Functions** → **D1 databases** → **Add binding**.
    - **Variable name**: `DB`
    - **D1 database**: pilih `spkom` dari langkah A.

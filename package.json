@@ -6,8 +6,6 @@
     "deploy": "echo 'Deploy via Cloudflare Dashboard (Pages)'"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20240101.0",
-    "typescript": "^5.3.0",
     "wrangler": "^3.0.0"
   },
   "dependencies": {

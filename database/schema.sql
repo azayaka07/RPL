@@ -11,6 +11,8 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS pengguna (
   id_pengguna   TEXT PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE,
+  nama_pengguna TEXT NOT NULL DEFAULT '',
+  email         TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   peran         TEXT NOT NULL
                 CHECK (peran IN ('Peserta','Panitia','Ketua Organisasi','Pembina','Admin')),
@@ -80,10 +82,24 @@ CREATE TABLE IF NOT EXISTS sertifikat (
   no_sertifikat    TEXT PRIMARY KEY,
   id_kegiatan      TEXT NOT NULL REFERENCES kegiatan(id_kegiatan),
   nim              TEXT NOT NULL,
+  tanggal_terbit   TEXT NOT NULL DEFAULT (datetime('now')),
   status_pengesahan TEXT NOT NULL DEFAULT 'Belum'
                    CHECK (status_pengesahan IN ('Belum','Sah')),
   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (id_kegiatan, nim)
+);
+
+-- ------------------------------------------------------------------
+-- Tabel laporan kegiatan - model LaporanKegiatan pada diagram kelas
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS laporan_kegiatan (
+  id_laporan            TEXT PRIMARY KEY,
+  id_kegiatan           TEXT NOT NULL UNIQUE REFERENCES kegiatan(id_kegiatan),
+  tanggal_disusun       TEXT NOT NULL DEFAULT (datetime('now')),
+  jumlah_hadir          INTEGER NOT NULL DEFAULT 0,
+  persentase_kehadiran  REAL NOT NULL DEFAULT 0,
+  status_pengesahan     TEXT NOT NULL DEFAULT 'Belum'
+                        CHECK (status_pengesahan IN ('Belum','Sah','Ditolak'))
 );
 
 -- ------------------------------------------------------------------
