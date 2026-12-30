@@ -226,7 +226,7 @@ export class CertificateService {
         this.registrationDao = registrationDao;
         this.db = db;
     }
-    async generateForActivity(idKegiatan, pembinaId) {
+    async susun(idKegiatan, panitiaId) {
         const verified = await this.attendanceDao.countVerified(idKegiatan);
         const regs = await this.registrationDao.listByActivity(idKegiatan, 'Aktif');
         const activity = await this.db.prepare('SELECT nama_kegiatan FROM kegiatan WHERE id_kegiatan = ?').bind(idKegiatan).first();
@@ -237,12 +237,7 @@ export class CertificateService {
             const hadir = await this.db.prepare('SELECT COUNT(*) as cnt FROM kehadiran WHERE id_kegiatan = ? AND nim = ? AND status_verifikasi = "Terverifikasi"').bind(idKegiatan, reg.nim).first();
             if ((hadir.cnt || 0) === 0)
                 continue;
-            const no = `SERT/${idKegiatan}/${reg.nim}`;
-            const existing = await this.certificateDao.findByActivityAndNim(idKegiatan, reg.nim);
-            if (!existing) {
-                await this.certificateDao.create({ no_sertifikat: no, id_kegiatan: idKegiatan, nim: reg.nim });
-            }
-            created.push({ no_sertifikat: no, nim: reg.nim, nama_peserta: reg.nama_peserta });
+            created.push(await this.terbitkan(idKegiatan, reg));
         }
         const jumlahHadir = Number(verified?.cnt || 0);
         const persentase = regs.length > 0 ? Number((jumlahHadir / regs.length * 100).toFixed(1)) : 0;
@@ -255,8 +250,29 @@ export class CertificateService {
             persentase_kehadiran = excluded.persentase_kehadiran,
             tanggal_disusun = datetime('now'),
             status_pengesahan = 'Belum'`).bind(idLaporan, idKegiatan, jumlahHadir, persentase).run();
-        await this.db.prepare('INSERT INTO notifikasi (judul, isi, target_type, target_value) VALUES (?, ?, "peran", ?)').bind('Laporan dan sertifikat', `Sertifikat telah tersedia untuk kegiatan "${activity.nama_kegiatan}".`, 'Pembina').run();
+        await this.kirimKePembina(idLaporan, activity.nama_kegiatan);
         return { id_laporan: idLaporan, id_kegiatan: idKegiatan, jumlah_hadir: jumlahHadir, persentase_kehadiran: persentase, status_pengesahan: 'Belum', jumlah_sertifikat: created.length, sertifikat: created };
+    }
+    async terbitkan(idKegiatan, peserta) {
+        const noSertifikat = `SERT/${idKegiatan}/${peserta.nim}`;
+        const existing = await this.certificateDao.findByActivityAndNim(idKegiatan, peserta.nim);
+        if (!existing) {
+            await this.certificateDao.create({ no_sertifikat: noSertifikat, id_kegiatan: idKegiatan, nim: peserta.nim });
+        }
+        return { no_sertifikat: noSertifikat, nim: peserta.nim, nama_peserta: peserta.nama_peserta };
+    }
+    async kirimKePembina(idLaporan, namaKegiatan) {
+        await this.db.prepare('INSERT INTO notifikasi (judul, isi, target_type, target_value) VALUES (?, ?, "peran", ?)').bind('Laporan kegiatan', `Laporan ${idLaporan} untuk kegiatan "${namaKegiatan}" siap diperiksa.`, 'Pembina').run();
+    }
+    async listLaporan() {
+        return this.db.prepare(`SELECT l.*, k.nama_kegiatan FROM laporan_kegiatan l
+          JOIN kegiatan k ON k.id_kegiatan = l.id_kegiatan ORDER BY l.tanggal_disusun DESC`).all().then(result => result.results ?? []);
+    }
+    async sahkanLaporan(idLaporan, keputusan) {
+        if (!['Sah', 'Ditolak'].includes(keputusan)) throw new Error('Keputusan pengesahan tidak valid');
+        const result = await this.db.prepare('UPDATE laporan_kegiatan SET status_pengesahan = ? WHERE id_laporan = ?').bind(keputusan, idLaporan).run();
+        if (!result.meta.changes) throw new Error('Laporan tidak ditemukan');
+        return { id_laporan: idLaporan, status_pengesahan: keputusan };
     }
     async approve(noSertifikat, sah, pembinaId) {
         await this.certificateDao.setVerified(noSertifikat, sah, pembinaId);

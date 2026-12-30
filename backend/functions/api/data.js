@@ -137,6 +137,18 @@ export class CertificateDao {
        WHERE s.id_kegiatan = ?`).bind(idKegiatan));
     }
 }
+export class LaporanDao {
+    db;
+    constructor(db) { this.db = db; }
+    list() {
+        return queryRows(this.db.prepare(`SELECT l.*, k.nama_kegiatan
+          FROM laporan_kegiatan l JOIN kegiatan k ON k.id_kegiatan = l.id_kegiatan
+          ORDER BY l.tanggal_disusun DESC`));
+    }
+    setStatus(idLaporan, status) {
+        return this.db.prepare('UPDATE laporan_kegiatan SET status_pengesahan = ? WHERE id_laporan = ?').bind(status, idLaporan).run();
+    }
+}
 export class SessionDao {
     db;
     constructor(db) {
